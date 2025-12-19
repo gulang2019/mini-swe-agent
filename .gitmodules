@@ -1,0 +1,6 @@
+[submodule "3rdparty/SWE-bench"]
+	path = 3rdparty/SWE-bench
+	url = https://github.com/SWE-bench/SWE-bench
+[submodule "3rdparty/webarena"]
+	path = 3rdparty/webarena
+	url = https://github.com/web-arena-x/webarena.git

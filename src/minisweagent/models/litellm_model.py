@@ -6,6 +6,18 @@ from pathlib import Path
 from typing import Any, Literal
 
 import litellm
+from litellm import Cache
+
+litellm._turn_on_debug()
+litellm.cache = Cache(type='disk', disk_cache_dir = '/home/siyuanch/ssd/workspace/mini-swe-agent/.cache')
+
+litellm.turn_off_message_logging = True
+litellm.set_verbose = False
+
+logging.getLogger("LiteLLM").setLevel(logging.CRITICAL)
+logging.getLogger("LiteLLM Proxy").setLevel(logging.CRITICAL)
+logging.getLogger("LiteLLM Router").setLevel(logging.CRITICAL)
+
 from tenacity import (
     before_sleep_log,
     retry,
@@ -18,7 +30,7 @@ from minisweagent.models import GLOBAL_MODEL_STATS
 from minisweagent.models.utils.cache_control import set_cache_control
 
 logger = logging.getLogger("litellm_model")
-
+logger.setLevel(logging.CRITICAL)
 
 @dataclass
 class LitellmModelConfig:
@@ -36,11 +48,17 @@ class LitellmModel:
         self.n_calls = 0
         if self.config.litellm_model_registry and Path(self.config.litellm_model_registry).is_file():
             litellm.utils.register_model(json.loads(Path(self.config.litellm_model_registry).read_text()))
-
+        if 'openai' in self.config.model_name: 
+            self.model_tag = 'openai'
+        elif 'claude' in self.config.model_name:
+            self.model_tag = 'anthropic'
+        else: 
+            logger.warning(f"Unrecognized model name {self.config.model_name}, defaulting model_tag to 'other'")
+            self.model_tag = 'other'
     @retry(
         stop=stop_after_attempt(int(os.getenv("MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT", "10"))),
         wait=wait_exponential(multiplier=1, min=4, max=60),
-        before_sleep=before_sleep_log(logger, logging.WARNING),
+        before_sleep=None,# before_sleep_log(logger, logging.WARNING),
         retry=retry_if_not_exception_type(
             (
                 litellm.exceptions.UnsupportedParamsError,
@@ -78,7 +96,8 @@ class LitellmModel:
         self.n_calls += 1
         assert cost >= 0.0, f"Cost is negative: {cost}"
         self.cost += cost
-        GLOBAL_MODEL_STATS.add(cost)
+        
+        GLOBAL_MODEL_STATS.add(cost, self.model_tag)
         return {
             "content": response.choices[0].message.content or "",  # type: ignore
             "extra": {

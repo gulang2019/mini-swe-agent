@@ -47,6 +47,16 @@ def main(
     if instance_spec.isnumeric():
         instance_spec = sorted(instances.keys())[int(instance_spec)]
     instance: dict = instances[instance_spec]  # type: ignore
+    from collections import defaultdict
+    import re 
+    repos = defaultdict(list)
+    for inst in instances.keys():
+        pattern = '-\d+$'
+        repo = re.sub(pattern, '', inst)
+        repos[repo].append(inst)
+    for repo, insts in repos.items():
+        print(repo, len(insts), insts[:10])
+    # exit(0)
 
     config_path = get_config_path(config_path)
     logger.info(f"Loading agent config from '{config_path}'")
